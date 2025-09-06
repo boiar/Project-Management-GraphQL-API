@@ -1,7 +1,14 @@
 const Project = require('../database/models/Project');
 const Client = require('../database/models/Client');
 
-const { GraphQLObjectType, GraphQLID, GraphQLString, GraphQLSchema, GraphQLList} = require('graphql');
+const {
+    GraphQLObjectType,
+    GraphQLID,
+    GraphQLString,
+    GraphQLSchema,
+    GraphQLList,
+    GraphQLNonNull} = require('graphql');
+
 
 // Client Type
 
@@ -12,6 +19,7 @@ const ClientType = new GraphQLObjectType({
         name: { type: GraphQLString},
         email: { type: GraphQLString },
         phone: { type: GraphQLString },
+
     })
 });
 
@@ -40,7 +48,7 @@ const RootQuery = new GraphQLObjectType({
         clients: {
             type: new GraphQLList(ClientType),
             resolve(parent, args) {
-                Client.find();
+                return Client.find();
             }
         },
         client: {
@@ -66,6 +74,46 @@ const RootQuery = new GraphQLObjectType({
     }
 });
 
+// Mutations
+const mutation = new GraphQLObjectType({
+    name: 'Mutation',
+    fields: {
+        // Add a client
+        addClient: {
+            type: ClientType,
+            args: {
+                name: { type: GraphQLNonNull(GraphQLString) },
+                email: { type: GraphQLNonNull(GraphQLString)  },
+                phone: { type: GraphQLNonNull(GraphQLString)  },
+            },
+            async resolve(parent, args) {
+                console.log("Saving client:", args);
+                const client = new Client({
+                    name: args.name,
+                    email: args.email,
+                    phone: args.phone,
+                });
+                const saved = await client.save();
+                console.log("Saved client:", saved);
+                return saved;
+            },
+        },
+        // Delete a client
+        deleteClient: {
+            type: ClientType,
+            args: {
+                id: { type: GraphQLNonNull(GraphQLID) },
+            },
+            async resolve(parent, args) {
+                await Project.deleteMany({ clientId: args.id });
+                return await Client.findByIdAndDelete(args.id);
+            },
+        },
+    }
+});
+
+
 module.exports = new GraphQLSchema({
-    query: RootQuery
+    query: RootQuery,
+    mutation
 });
